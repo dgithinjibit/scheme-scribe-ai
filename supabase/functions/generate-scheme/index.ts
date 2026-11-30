@@ -16,6 +16,54 @@ const aiModelFailureResponse = () => new Response(
   { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } },
 );
 
+const MAX_RATE_LIMIT_RETRIES = 2;
+const MAX_RATE_LIMIT_WAIT_MS = 30_000;
+
+function getRateLimitRetryDelayMs(headers: Headers, errorText: string, retryIndex: number): number {
+  const retryAfter = headers.get("retry-after");
+  if (retryAfter) {
+    const retryAfterSeconds = Number(retryAfter);
+    if (Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0) {
+      return Math.ceil(retryAfterSeconds * 1000) + 250;
+    }
+
+    const retryAt = Date.parse(retryAfter);
+    if (Number.isFinite(retryAt) && retryAt > Date.now()) {
+      return retryAt - Date.now() + 250;
+    }
+  }
+
+  const resetHint = headers.get("x-ratelimit-reset-tokens") ?? "";
+  const retryHint = `${errorText} ${resetHint}`.match(/(?:try again in\s*)?(\d+(?:\.\d+)?)\s*s(?:ec(?:onds?)?)?/i);
+  if (retryHint) {
+    const retrySeconds = Number(retryHint[1]);
+    if (Number.isFinite(retrySeconds) && retrySeconds > 0) {
+      return Math.ceil(retrySeconds * 1000) + 250;
+    }
+  }
+
+  return Math.min(MAX_RATE_LIMIT_WAIT_MS, 1000 * (2 ** retryIndex) + 250);
+}
+
+async function fetchGroqWithRateLimitRetry(url: string, init: RequestInit, label: string): Promise<Response> {
+  for (let retryIndex = 0; retryIndex <= MAX_RATE_LIMIT_RETRIES; retryIndex++) {
+    const response = await fetch(url, init);
+    if (response.status !== 429) return response;
+
+    const errorText = await response.text();
+    console.error(`${label}: 429`, errorText);
+    if (retryIndex === MAX_RATE_LIMIT_RETRIES) break;
+
+    const delayMs = getRateLimitRetryDelayMs(response.headers, errorText, retryIndex);
+    if (delayMs > MAX_RATE_LIMIT_WAIT_MS) break;
+
+    console.warn(`${label}: rate limited; retrying in ${Math.ceil(delayMs / 1000)} seconds`);
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+  }
+
+  throw new Error("RATE_LIMIT");
+}
+
 interface SchemeRow {
   week: number;
   lesson: number;
@@ -881,7 +929,7 @@ Return ONLY a JSON array of exactly ${batchLessons} objects.`;
     throw new Error("GROQ_API_KEY is not configured");
   }
 
-  const aiResponse = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+  const aiResponse = await fetchGroqWithRateLimitRetry("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${GROQ_API_KEY}`,
@@ -894,7 +942,7 @@ Return ONLY a JSON array of exactly ${batchLessons} objects.`;
         { role: "user", content: userPrompt },
       ],
     }),
-  });
+  }, `AI request for ${subStrandName} batch ${batchIndex}`);
 
   if (!aiResponse.ok) {
     const errorText = await aiResponse.text();
