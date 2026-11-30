@@ -1,3 +1,5 @@
+import { withProviderFallback } from "../_shared/provider-fallback.ts";
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
@@ -5,14 +7,20 @@ const corsHeaders = {
 };
 
 const GROQ_MODEL = "openai/gpt-oss-120b";
+const GEMINI_MODEL = "gemini-2.5-flash";
 
 const aiAuthFailureResponse = () => new Response(
-  JSON.stringify({ error: "The configured AI provider key is invalid or expired. Update GROQ_API_KEY in project secrets, then try again." }),
+  JSON.stringify({ error: "A configured AI provider key is invalid or expired. Update GEMINI_API_KEY or GROQ_API_KEY in project secrets, then try again." }),
   { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } },
 );
 
 const aiModelFailureResponse = () => new Response(
-  JSON.stringify({ error: "The scheme-generation AI model is unavailable for this account. Please try again later." }),
+  JSON.stringify({ error: "The configured scheme-generation models are unavailable right now. Please try again later." }),
+  { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+);
+
+const aiProviderFailureResponse = () => new Response(
+  JSON.stringify({ error: "Gemini and Groq could not complete generation right now. Please try again shortly." }),
   { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } },
 );
 
@@ -663,7 +671,6 @@ function validateAndSanitizeRows(
 const MAX_LESSONS_PER_BATCH = 5;
 
 async function generateBatch(
-  _apiKey: string,
   grade: string,
   subject: string,
   strand: string,
@@ -924,46 +931,113 @@ Start week numbering from ${weekStart}.
 
 Return ONLY a JSON array of exactly ${batchLessons} objects.`;
 
-  const GROQ_API_KEY = Deno.env.get("GROQ_API_KEY");
-  if (!GROQ_API_KEY) {
-    throw new Error("GROQ_API_KEY is not configured");
-  }
+  const geminiApiKey = Deno.env.get("GEMINI_API_KEY");
+  const groqApiKey = Deno.env.get("GROQ_API_KEY");
+  const label = `${subStrandName} batch ${batchIndex}`;
 
-  const aiResponse = await fetchGroqWithRateLimitRetry("https://api.groq.com/openai/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${GROQ_API_KEY}`,
-      "Content-Type": "application/json",
+  const parseRows = (rawContent: string): SchemeRow[] => {
+    try {
+      return extractJsonArray(rawContent);
+    } catch (error) {
+      console.warn(`Provider returned unparseable JSON for ${label}:`, error instanceof Error ? error.message : "unknown error");
+      throw new Error("AI_PROVIDER_UNAVAILABLE");
+    }
+  };
+
+  const rows = await withProviderFallback<SchemeRow[]>([
+    {
+      name: "Gemini",
+      configured: Boolean(geminiApiKey),
+      run: async () => {
+        if (!geminiApiKey) throw new Error("AI_PROVIDER_NOT_CONFIGURED");
+        let response: Response;
+        try {
+          response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-goog-api-key": geminiApiKey },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: systemPrompt }] },
+              contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+              generationConfig: { responseMimeType: "application/json" },
+            }),
+          });
+        } catch {
+          throw new Error("AI_PROVIDER_UNAVAILABLE");
+        }
+
+        if (!response.ok) {
+          const errorText = await response.text();
+          console.error(`Gemini error for ${label}:`, response.status, errorText);
+          if (response.status === 429) throw new Error("RATE_LIMIT");
+          if (response.status === 401 || response.status === 403) throw new Error("AI_AUTH_ERROR");
+          if (response.status === 404) throw new Error("AI_MODEL_UNAVAILABLE");
+          throw new Error("AI_PROVIDER_UNAVAILABLE");
+        }
+
+        const data = await response.json();
+        const rawContent = data.candidates?.[0]?.content?.parts
+          ?.map((part: { text?: string }) => part.text || "")
+          .join("")
+          .trim();
+        if (!rawContent) throw new Error("AI_PROVIDER_UNAVAILABLE");
+        const rows = parseRows(rawContent);
+        console.log(`Gemini generated ${rows.length} rows for ${label}`);
+        return rows;
+      },
     },
-    body: JSON.stringify({
-      model: GROQ_MODEL,
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userPrompt },
-      ],
-    }),
-  }, `AI request for ${subStrandName} batch ${batchIndex}`);
+    {
+      name: "Groq",
+      configured: Boolean(groqApiKey),
+      run: async () => {
+        if (!groqApiKey) throw new Error("AI_PROVIDER_NOT_CONFIGURED");
+        let response: Response;
+        try {
+          response = await fetchGroqWithRateLimitRetry("https://api.groq.com/openai/v1/chat/completions", {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${groqApiKey}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              model: GROQ_MODEL,
+              messages: [
+                { role: "system", content: systemPrompt },
+                { role: "user", content: userPrompt },
+              ],
+            }),
+          }, `Groq request for ${label}`);
+        } catch (error) {
+          if (error instanceof Error && error.message === "RATE_LIMIT") throw error;
+          throw new Error("AI_PROVIDER_UNAVAILABLE");
+        }
 
-  if (!aiResponse.ok) {
-    const errorText = await aiResponse.text();
-    console.error(`AI error for ${subStrandName} batch ${batchIndex}:`, aiResponse.status, errorText);
-    if (aiResponse.status === 429) throw new Error("RATE_LIMIT");
-    if (aiResponse.status === 401 || aiResponse.status === 403) throw new Error("AI_AUTH_ERROR");
-    if (aiResponse.status === 404) throw new Error("AI_MODEL_UNAVAILABLE");
-    throw new Error(`AI generation failed for ${subStrandName} batch ${batchIndex}`);
-  }
+        if (!response.ok) {
+          const errorText = await response.text();
+          console.error(`Groq error for ${label}:`, response.status, errorText);
+          if (response.status === 429) throw new Error("RATE_LIMIT");
+          if (response.status === 401 || response.status === 403) throw new Error("AI_AUTH_ERROR");
+          if (response.status === 404) throw new Error("AI_MODEL_UNAVAILABLE");
+          throw new Error("AI_PROVIDER_UNAVAILABLE");
+        }
 
-  const aiData = await aiResponse.json();
-  const rawContent = aiData.choices?.[0]?.message?.content;
-  if (!rawContent) throw new Error(`AI returned empty response for ${subStrandName} batch ${batchIndex}`);
+        const data = await response.json();
+        const rawContent = data.choices?.[0]?.message?.content;
+        if (!rawContent) throw new Error("AI_PROVIDER_UNAVAILABLE");
+        const rows = parseRows(rawContent);
+        console.log(`Groq fallback generated ${rows.length} rows for ${label}`);
+        return rows;
+      },
+    },
+  ], (providerName, error) => {
+    const reason = error instanceof Error ? error.message : "unknown error";
+    console.warn(`${providerName} failed for ${label}; trying the next configured provider (${reason})`);
+  });
 
-  const rows = extractJsonArray(rawContent);
   console.log(`Batch ${batchIndex}: generated ${rows.length} rows for ${subStrandName} (expected ${batchLessons})${hasOfficialData ? ' [with official KICD context]' : ''}`);
   return rows;
 }
 
 async function generateForSubStrand(
-  _apiKey: string,
   grade: string,
   subject: string,
   strand: string,
@@ -990,7 +1064,7 @@ async function generateForSubStrand(
       attempts++;
       try {
           rows = await generateBatch(
-           _apiKey, grade, subject, strand, subStrand,
+           grade, subject, strand, subStrand,
           batchSize, context, isSw, currentWeek, lessonsPerWeek, batchIndex, indigenousLanguage, additionalInfo
         );
       } catch (e) {
@@ -998,6 +1072,8 @@ async function generateForSubStrand(
         if (msg === "RATE_LIMIT") throw e; // Don't retry rate limits
         if (msg === "AI_AUTH_ERROR") throw e; // Invalid credentials won't recover by retrying
         if (msg === "AI_MODEL_UNAVAILABLE") throw e; // An unavailable model won't recover by retrying
+        if (msg === "AI_PROVIDER_UNAVAILABLE") throw e; // Both configured providers already failed
+        if (msg === "AI_PROVIDER_NOT_CONFIGURED") throw e;
         if (msg.startsWith("NO_OFFICIAL_DATA:")) throw e; // Don't retry missing data
         if (attempts >= maxAttempts) throw e;
         // Brief pause before retry
@@ -1071,11 +1147,12 @@ Deno.serve(async (req) => {
       );
     }
 
-    const GROQ_API_KEY = Deno.env.get("GROQ_API_KEY");
-    if (!GROQ_API_KEY) {
+    const hasGeminiKey = Boolean(Deno.env.get("GEMINI_API_KEY"));
+    const hasGroqKey = Boolean(Deno.env.get("GROQ_API_KEY"));
+    if (!hasGeminiKey && !hasGroqKey) {
       return new Response(
-        JSON.stringify({ error: "GROQ_API_KEY is not configured" }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        JSON.stringify({ error: "AI generation is not configured. Add GEMINI_API_KEY or GROQ_API_KEY in project secrets, then try again." }),
+        { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
@@ -1099,7 +1176,7 @@ Deno.serve(async (req) => {
 
         try {
           const rows = await generateBatch(
-            GROQ_API_KEY, grade, subject, plan.strandName, subStrandInfo,
+            grade, subject, plan.strandName, subStrandInfo,
             plan.lessons, context || "", isSw, weekNumber || 1, lessonsPerWeek, 0, indigenousLanguage, additionalInfo
           );
 
@@ -1122,6 +1199,7 @@ Deno.serve(async (req) => {
           console.error(`Error generating ${plan.strandName}: ${msg}`);
           if (msg === "AI_AUTH_ERROR") return aiAuthFailureResponse();
           if (msg === "AI_MODEL_UNAVAILABLE") return aiModelFailureResponse();
+          if (msg === "AI_PROVIDER_UNAVAILABLE") return aiProviderFailureResponse();
           if (msg === "RATE_LIMIT") {
             if (allRows.length > 0) {
               return new Response(
@@ -1176,7 +1254,7 @@ Deno.serve(async (req) => {
             try {
               const enrichedContext = (context || "") + referenceContext;
               const { rows } = await generateForSubStrand(
-                GROQ_API_KEY, grade, subject, strandPlan.strandName, ss,
+                grade, subject, strandPlan.strandName, ss,
                 enrichedContext, isSw, 1, ss.lessons, indigenousLanguage, additionalInfo
               );
               subStrandRows.push(rows);
@@ -1185,6 +1263,8 @@ Deno.serve(async (req) => {
               console.error(`Error generating ${strandPlan.strandName}/${ss.name}: ${msg}`);
               if (msg === "AI_AUTH_ERROR") return aiAuthFailureResponse();
               if (msg === "AI_MODEL_UNAVAILABLE") return aiModelFailureResponse();
+              if (msg === "AI_PROVIDER_UNAVAILABLE") return aiProviderFailureResponse();
+              if (msg === "AI_PROVIDER_NOT_CONFIGURED") return aiProviderFailureResponse();
               if (msg === "RATE_LIMIT" && allRows.length > 0) {
                 return new Response(
                   JSON.stringify({ rows: allRows, source: "hardcoded_context", partial: true }),
@@ -1231,7 +1311,7 @@ Deno.serve(async (req) => {
             try {
               const enrichedContext = (context || "") + referenceContext;
               const { rows, weeksUsed } = await generateForSubStrand(
-                GROQ_API_KEY, grade, subject, strandPlan.strandName, ss,
+                grade, subject, strandPlan.strandName, ss,
                 enrichedContext, isSw, currentWeek, lessonsPerWeek, indigenousLanguage, additionalInfo
               );
               allRows.push(...rows);
@@ -1241,6 +1321,8 @@ Deno.serve(async (req) => {
               console.error(`Error generating ${strandPlan.strandName}/${ss.name}: ${msg}`);
               if (msg === "AI_AUTH_ERROR") return aiAuthFailureResponse();
               if (msg === "AI_MODEL_UNAVAILABLE") return aiModelFailureResponse();
+              if (msg === "AI_PROVIDER_UNAVAILABLE") return aiProviderFailureResponse();
+              if (msg === "AI_PROVIDER_NOT_CONFIGURED") return aiProviderFailureResponse();
               if (msg === "RATE_LIMIT") {
                 if (allRows.length > 0) {
                   console.warn(`Rate limited after ${allRows.length} rows, returning partial results`);
@@ -1296,7 +1378,7 @@ Deno.serve(async (req) => {
         try {
             const enrichedContext = (context || "") + referenceContext;
             const { rows, weeksUsed } = await generateForSubStrand(
-              GROQ_API_KEY, grade, subject, strand, ss, enrichedContext, isSw, currentWeek, lessonsPerWeek, indigenousLanguage, additionalInfo
+              grade, subject, strand, ss, enrichedContext, isSw, currentWeek, lessonsPerWeek, indigenousLanguage, additionalInfo
             );
           allRows.push(...rows);
           currentWeek += weeksUsed;
@@ -1304,6 +1386,8 @@ Deno.serve(async (req) => {
           const msg = e instanceof Error ? e.message : "Unknown error";
           if (msg === "AI_AUTH_ERROR") return aiAuthFailureResponse();
           if (msg === "AI_MODEL_UNAVAILABLE") return aiModelFailureResponse();
+          if (msg === "AI_PROVIDER_UNAVAILABLE") return aiProviderFailureResponse();
+          if (msg === "AI_PROVIDER_NOT_CONFIGURED") return aiProviderFailureResponse();
           if (msg === "RATE_LIMIT") {
             // Return what we have so far
             if (allRows.length > 0) {
@@ -1356,6 +1440,8 @@ Deno.serve(async (req) => {
     console.error("generate-scheme error:", error);
     if (error instanceof Error && error.message === "AI_AUTH_ERROR") return aiAuthFailureResponse();
     if (error instanceof Error && error.message === "AI_MODEL_UNAVAILABLE") return aiModelFailureResponse();
+    if (error instanceof Error && error.message === "AI_PROVIDER_UNAVAILABLE") return aiProviderFailureResponse();
+    if (error instanceof Error && error.message === "AI_PROVIDER_NOT_CONFIGURED") return aiProviderFailureResponse();
     return new Response(
       JSON.stringify({ error: error instanceof Error ? error.message : "Unknown error" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
