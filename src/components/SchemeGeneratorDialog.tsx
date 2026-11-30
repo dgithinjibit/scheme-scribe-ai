@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { FunctionsHttpError } from "@supabase/supabase-js";
 import { grades, getSubjectsForGrade, getHardcodedStrands, getSubStrandsForStrand, getLessonsPerWeek, type SchemeRow, type StrandInfo } from "@/data/curriculum";
 import { getTermAllocation, getTermLessonCount, isLowerPrimaryKiswahili } from "@/data/curriculum/term-mappings";
 import SchemePreview from "./SchemePreview";
@@ -69,6 +70,20 @@ const LANGUAGE_WEEKLY_DISTRIBUTION: Record<string, Record<string, number>> = {
 
 function isLanguageSubject(subject: string): boolean {
   return LANGUAGE_SUBJECTS.includes(subject);
+}
+
+async function getGenerationErrorMessage(error: unknown): Promise<string> {
+  if (error instanceof FunctionsHttpError) {
+    try {
+      const payload: unknown = await error.context.json();
+      if (typeof payload === "object" && payload !== null && "error" in payload && typeof payload.error === "string") {
+        return payload.error;
+      }
+    } catch {
+      // Fall back to the SDK error when the response body is unavailable.
+    }
+  }
+  return error instanceof Error ? error.message : "An error occurred. Please try again.";
 }
 
 function getWeeklyDistribution(subject: string, strands: StrandInfo[]): { strandName: string; lessonsThisWeek: number }[] {
@@ -348,7 +363,7 @@ const SchemeGeneratorDialog = () => {
       setStep(6);
       toast({ title: "Weekly Scheme Generated!", description: `Week ${weekNumber} generated with all skill strands.` });
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "An error occurred. Please try again.";
+      const message = await getGenerationErrorMessage(err);
       toast({ title: "Generation Failed", description: message, variant: "destructive" });
     } finally {
       setLoading(false);
@@ -401,7 +416,7 @@ const SchemeGeneratorDialog = () => {
       const totalLessons = data.rows?.length || 0;
       toast({ title: "Term Scheme Generated!", description: `${term} scheme with ${totalLessons} lessons generated successfully.` });
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "An error occurred. Please try again.";
+      const message = await getGenerationErrorMessage(err);
       toast({ title: "Generation Failed", description: message, variant: "destructive" });
     } finally {
       setLoading(false);
