@@ -4,6 +4,11 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+const aiAuthFailureResponse = () => new Response(
+  JSON.stringify({ error: "The configured AI provider key is invalid or expired. Update GROQ_API_KEY in project secrets, then try again." }),
+  { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+);
+
 interface SchemeRow {
   week: number;
   lesson: number;
@@ -888,6 +893,7 @@ Return ONLY a JSON array of exactly ${batchLessons} objects.`;
     const errorText = await aiResponse.text();
     console.error(`AI error for ${subStrandName} batch ${batchIndex}:`, aiResponse.status, errorText);
     if (aiResponse.status === 429) throw new Error("RATE_LIMIT");
+    if (aiResponse.status === 401 || aiResponse.status === 403) throw new Error("AI_AUTH_ERROR");
     throw new Error(`AI generation failed for ${subStrandName} batch ${batchIndex}`);
   }
 
@@ -934,6 +940,7 @@ async function generateForSubStrand(
       } catch (e) {
         const msg = e instanceof Error ? e.message : "Unknown";
         if (msg === "RATE_LIMIT") throw e; // Don't retry rate limits
+        if (msg === "AI_AUTH_ERROR") throw e; // Invalid credentials won't recover by retrying
         if (msg.startsWith("NO_OFFICIAL_DATA:")) throw e; // Don't retry missing data
         if (attempts >= maxAttempts) throw e;
         // Brief pause before retry
@@ -1056,6 +1063,7 @@ Deno.serve(async (req) => {
         } catch (e) {
           const msg = e instanceof Error ? e.message : "Unknown";
           console.error(`Error generating ${plan.strandName}: ${msg}`);
+          if (msg === "AI_AUTH_ERROR") return aiAuthFailureResponse();
           if (msg === "RATE_LIMIT") {
             if (allRows.length > 0) {
               return new Response(
@@ -1117,6 +1125,7 @@ Deno.serve(async (req) => {
             } catch (e) {
               const msg = e instanceof Error ? e.message : "Unknown";
               console.error(`Error generating ${strandPlan.strandName}/${ss.name}: ${msg}`);
+              if (msg === "AI_AUTH_ERROR") return aiAuthFailureResponse();
               if (msg === "RATE_LIMIT" && allRows.length > 0) {
                 return new Response(
                   JSON.stringify({ rows: allRows, source: "hardcoded_context", partial: true }),
@@ -1171,6 +1180,7 @@ Deno.serve(async (req) => {
             } catch (e) {
               const msg = e instanceof Error ? e.message : "Unknown";
               console.error(`Error generating ${strandPlan.strandName}/${ss.name}: ${msg}`);
+              if (msg === "AI_AUTH_ERROR") return aiAuthFailureResponse();
               if (msg === "RATE_LIMIT") {
                 if (allRows.length > 0) {
                   console.warn(`Rate limited after ${allRows.length} rows, returning partial results`);
@@ -1232,6 +1242,7 @@ Deno.serve(async (req) => {
           currentWeek += weeksUsed;
         } catch (e) {
           const msg = e instanceof Error ? e.message : "Unknown error";
+          if (msg === "AI_AUTH_ERROR") return aiAuthFailureResponse();
           if (msg === "RATE_LIMIT") {
             // Return what we have so far
             if (allRows.length > 0) {
@@ -1282,6 +1293,7 @@ Deno.serve(async (req) => {
     );
   } catch (error) {
     console.error("generate-scheme error:", error);
+    if (error instanceof Error && error.message === "AI_AUTH_ERROR") return aiAuthFailureResponse();
     return new Response(
       JSON.stringify({ error: error instanceof Error ? error.message : "Unknown error" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
