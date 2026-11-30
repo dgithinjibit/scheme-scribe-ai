@@ -8,6 +8,13 @@
       "when": 1795158731367,
       "tag": "0000_restrict_exam_read_access",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796019822728,
+      "tag": "0001_restrict_scheme_reference_reads",
+      "breakpoints": true
     }
   ]
 }
