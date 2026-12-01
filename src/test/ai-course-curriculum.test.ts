@@ -45,4 +45,24 @@ describe("AI engineering course mapping", () => {
     expect(getSubStrand("Grade 12", "4.2 AI Deployment, Serving and MLOps")).toBeDefined();
     expect(getSubStrand("Grade 6", "4.2 Retrieval-Grounded AI Applications")).toBeUndefined();
   });
+
+  it("includes reproducible Python virtual-environment practice in Grade 10", () => {
+    const programming = getSubStrand("Grade 10", "3.1 Programming Fundamentals for AI");
+
+    expect(programming?.lessons).toBe(8);
+    expect(programming?.learningOutcomes?.[1]).toContain("virtual environment");
+    expect(programming?.suggestedExperiences?.some((experience) => experience.includes("requirements.txt"))).toBe(true);
+  });
+
+  it("adds six lessons on Extropic and thermodynamic computing within Grade 12 Strand 3", () => {
+    const strands = getHardcodedStrands("Grade 12", "AI");
+    const techniques = strands?.find((strand) => strand.name === "3.0 AI Techniques and Programming");
+    const thermodynamic = techniques?.subStrands.find(
+      (subStrand) => subStrand.name === "3.4 Thermodynamic Computing and Probabilistic Hardware",
+    );
+
+    expect(thermodynamic?.lessons).toBe(6);
+    expect(thermodynamic?.suggestedExperiences?.some((experience) => experience.includes("Extropic"))).toBe(true);
+    expect(techniques?.subStrands.reduce((total, subStrand) => total + subStrand.lessons, 0)).toBe(24);
+  });
 });

@@ -729,14 +729,14 @@ export const grade10AI: StrandInfo[] = build([
     ]),
   ],
   [
-    ss("3.1 Programming Fundamentals for AI", 8, "Which programming ideas underpin all AI work?", [
-      "outline the programming constructs used across AI systems",
-      "construct programs using functions, data structures and iteration",
-      "show discipline in writing readable code",
+    ss("3.1 Programming Fundamentals for AI", 8, "Which programming ideas and environment practices underpin reproducible AI work?", [
+      "explain how functions, data structures, iteration and isolated virtual environments support AI programs",
+      "practice creating and activating a Python virtual environment, installing project packages and recording dependencies in requirements.txt",
+      "value readable code, reproducible environments and careful documentation when sharing AI work",
     ], [
-      "Learners implement common data structures",
-      "Learners refactor code for readability",
-      "Learners review each other's code against a style guide",
+      "Learners implement a small data-processing program inside an isolated Python virtual environment",
+      "Learners record dependencies in requirements.txt and reproduce the project setup in a second environment",
+      "Learners review one another's setup instructions and code for clarity and reproducibility",
     ]),
     ss("3.2 Introduction to MeTTa", 8, "How does MeTTa let us program with knowledge itself?", [
       "explain the syntax and evaluation model of MeTTa",
@@ -1061,7 +1061,7 @@ export const grade12AI: StrandInfo[] = build([
     ]),
   ],
   [
-    ss("3.1 Advanced Symbolic Reasoning in MeTTa", 8, "Can our reasoner learn and revise its own rules?", [
+    ss("3.1 Advanced Symbolic Reasoning in MeTTa", 6, "Can our reasoner learn and revise its own rules?", [
       "explain how a MeTTa program can transform its own rules",
       "construct a self-modifying reasoning program in MeTTa",
       "value rigour when building systems that change themselves",
@@ -1070,7 +1070,7 @@ export const grade12AI: StrandInfo[] = build([
       "Learners test the system's behaviour as rules change",
       "Learners bound the system to prevent runaway rewriting",
     ]),
-    ss("3.2 Computational Modelling in Wolfram Language", 8, "How do we model a real Kenyan system computationally?", [
+    ss("3.2 Computational Modelling in Wolfram Language", 6, "How do we model a real Kenyan system computationally?", [
       "explain how computational models simulate real systems",
       "construct a simulation of a real system in Wolfram Language",
       "value evidence-based modelling of real problems",
@@ -1079,7 +1079,7 @@ export const grade12AI: StrandInfo[] = build([
       "Learners validate the model against real data",
       "Learners present findings with visualisations",
     ]),
-    ss("3.3 Multi-Agent Systems and Tool Protocols", 8, "How can several agents coordinate safely on a shared task?", [
+    ss("3.3 Multi-Agent Systems and Tool Protocols", 6, "How can several agents coordinate safely on a shared task?", [
       "describe how agents share tasks, messages and approved tool access in a coordinated workflow",
       "construct a controlled multi-agent simulation with scoped tools, activity logs and a human stop condition",
       "value observability and human accountability when agents interact",
@@ -1087,6 +1087,15 @@ export const grade12AI: StrandInfo[] = build([
       "Learners map roles, message flow and tool permissions in a small multi-agent workflow",
       "Learners run a teacher-supervised simulation with synthetic data and restricted tools",
       "Learners inspect the activity log and add clear limits, approval steps and a stop condition",
+    ]),
+    ss("3.4 Thermodynamic Computing and Probabilistic Hardware", 6, "How might physical processes support probabilistic computation, and what evidence is needed to evaluate their usefulness?", [
+      "explain how thermodynamic computing can use stochastic physical processes for probabilistic sampling, distinguishing proposals such as Extropic's from established digital computing",
+      "practice evaluating a teacher-provided technical claim and building a simple digital simulation of probabilistic sampling or simulated annealing, noting the limits of the model",
+      "value evidence-based evaluation of performance, energy use and environmental impact without assuming unverified hardware claims",
+    ], [
+      "Learners compare a simple digital simulation of probabilistic sampling with published descriptions of thermodynamic computing",
+      "Learners review Extropic's public technical materials and identify which claims are demonstrated, proposed or still uncertain",
+      "Learners run a teacher-prepared simulated-annealing activity, record outcomes and explain why simulation results do not prove hardware performance",
     ]),
   ],
   [
