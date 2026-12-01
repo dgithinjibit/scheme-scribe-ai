@@ -2,17 +2,25 @@ import { describe, expect, it } from "vitest";
 import { withProviderFallback } from "../../supabase/functions/_shared/provider-fallback.ts";
 
 describe("scheme-generation provider fallback", () => {
-  it("uses Gemini first and falls back to Groq when Gemini fails", async () => {
+  it("tries Gemini primary, Gemini backup, then Groq when earlier providers fail", async () => {
     const calls: string[] = [];
     const rows = [{ week: 1, lesson: 1 }];
 
     const result = await withProviderFallback([
       {
-        name: "Gemini",
+        name: "Gemini primary key",
         configured: true,
         run: async () => {
-          calls.push("Gemini");
-          throw new Error("Gemini unavailable");
+          calls.push("Gemini primary key");
+          throw new Error("Gemini quota exhausted");
+        },
+      },
+      {
+        name: "Gemini backup key",
+        configured: true,
+        run: async () => {
+          calls.push("Gemini backup key");
+          throw new Error("Gemini backup unavailable");
         },
       },
       {
@@ -25,19 +33,27 @@ describe("scheme-generation provider fallback", () => {
       },
     ]);
 
-    expect(calls).toEqual(["Gemini", "Groq"]);
+    expect(calls).toEqual(["Gemini primary key", "Gemini backup key", "Groq"]);
     expect(result).toBe(rows);
   });
 
-  it("does not call Groq when Gemini succeeds", async () => {
+  it("uses the backup Gemini key before Groq and stops when it succeeds", async () => {
     const calls: string[] = [];
     const result = await withProviderFallback([
       {
-        name: "Gemini",
+        name: "Gemini primary key",
         configured: true,
         run: async () => {
-          calls.push("Gemini");
-          return "generated rows";
+          calls.push("Gemini primary key");
+          throw new Error("Gemini quota exhausted");
+        },
+      },
+      {
+        name: "Gemini backup key",
+        configured: true,
+        run: async () => {
+          calls.push("Gemini backup key");
+          return "generated rows from backup";
         },
       },
       {
@@ -50,18 +66,26 @@ describe("scheme-generation provider fallback", () => {
       },
     ]);
 
-    expect(calls).toEqual(["Gemini"]);
-    expect(result).toBe("generated rows");
+    expect(calls).toEqual(["Gemini primary key", "Gemini backup key"]);
+    expect(result).toBe("generated rows from backup");
   });
 
   it("skips providers without configured keys", async () => {
     const calls: string[] = [];
     const result = await withProviderFallback([
       {
-        name: "Gemini",
+        name: "Gemini primary key",
         configured: false,
         run: async () => {
           calls.push("Gemini");
+          return "unused";
+        },
+      },
+      {
+        name: "Gemini backup key",
+        configured: false,
+        run: async () => {
+          calls.push("Gemini backup key");
           return "unused";
         },
       },

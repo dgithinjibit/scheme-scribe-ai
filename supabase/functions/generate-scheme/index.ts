@@ -10,7 +10,7 @@ const GROQ_MODEL = "openai/gpt-oss-120b";
 const GEMINI_MODEL = "gemini-2.5-flash";
 
 const aiAuthFailureResponse = () => new Response(
-  JSON.stringify({ error: "A configured AI provider key is invalid or expired. Update GEMINI_API_KEY or GROQ_API_KEY in project secrets, then try again." }),
+  JSON.stringify({ error: "A configured AI provider key is invalid or expired. Update GEMINI_API_KEY, GEMINI_API_KEY_2, or GROQ_API_KEY in project secrets, then try again." }),
   { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } },
 );
 
@@ -932,6 +932,7 @@ Start week numbering from ${weekStart}.
 Return ONLY a JSON array of exactly ${batchLessons} objects.`;
 
   const geminiApiKey = Deno.env.get("GEMINI_API_KEY");
+  const geminiApiKey2 = Deno.env.get("GEMINI_API_KEY_2");
   const groqApiKey = Deno.env.get("GROQ_API_KEY");
   const label = `${subStrandName} batch ${batchIndex}`;
 
@@ -944,46 +945,53 @@ Return ONLY a JSON array of exactly ${batchLessons} objects.`;
     }
   };
 
+  const runGemini = async (apiKey: string | undefined, credentialName: string): Promise<SchemeRow[]> => {
+    if (!apiKey) throw new Error("AI_PROVIDER_NOT_CONFIGURED");
+    let response: Response;
+    try {
+      response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+          generationConfig: { responseMimeType: "application/json" },
+        }),
+      });
+    } catch {
+      throw new Error("AI_PROVIDER_UNAVAILABLE");
+    }
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error(`Gemini ${credentialName} error for ${label}:`, response.status, errorText);
+      if (response.status === 429) throw new Error("RATE_LIMIT");
+      if (response.status === 401 || response.status === 403) throw new Error("AI_AUTH_ERROR");
+      if (response.status === 404) throw new Error("AI_MODEL_UNAVAILABLE");
+      throw new Error("AI_PROVIDER_UNAVAILABLE");
+    }
+
+    const data = await response.json();
+    const rawContent = data.candidates?.[0]?.content?.parts
+      ?.map((part: { text?: string }) => part.text || "")
+      .join("")
+      .trim();
+    if (!rawContent) throw new Error("AI_PROVIDER_UNAVAILABLE");
+    const rows = parseRows(rawContent);
+    console.log(`Gemini ${credentialName} generated ${rows.length} rows for ${label}`);
+    return rows;
+  };
+
   const rows = await withProviderFallback<SchemeRow[]>([
     {
-      name: "Gemini",
+      name: "Gemini primary key",
       configured: Boolean(geminiApiKey),
-      run: async () => {
-        if (!geminiApiKey) throw new Error("AI_PROVIDER_NOT_CONFIGURED");
-        let response: Response;
-        try {
-          response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "x-goog-api-key": geminiApiKey },
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: systemPrompt }] },
-              contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-              generationConfig: { responseMimeType: "application/json" },
-            }),
-          });
-        } catch {
-          throw new Error("AI_PROVIDER_UNAVAILABLE");
-        }
-
-        if (!response.ok) {
-          const errorText = await response.text();
-          console.error(`Gemini error for ${label}:`, response.status, errorText);
-          if (response.status === 429) throw new Error("RATE_LIMIT");
-          if (response.status === 401 || response.status === 403) throw new Error("AI_AUTH_ERROR");
-          if (response.status === 404) throw new Error("AI_MODEL_UNAVAILABLE");
-          throw new Error("AI_PROVIDER_UNAVAILABLE");
-        }
-
-        const data = await response.json();
-        const rawContent = data.candidates?.[0]?.content?.parts
-          ?.map((part: { text?: string }) => part.text || "")
-          .join("")
-          .trim();
-        if (!rawContent) throw new Error("AI_PROVIDER_UNAVAILABLE");
-        const rows = parseRows(rawContent);
-        console.log(`Gemini generated ${rows.length} rows for ${label}`);
-        return rows;
-      },
+      run: () => runGemini(geminiApiKey, "primary key"),
+    },
+    {
+      name: "Gemini backup key",
+      configured: Boolean(geminiApiKey2),
+      run: () => runGemini(geminiApiKey2, "backup key"),
     },
     {
       name: "Groq",
@@ -1148,10 +1156,11 @@ Deno.serve(async (req) => {
     }
 
     const hasGeminiKey = Boolean(Deno.env.get("GEMINI_API_KEY"));
+    const hasGeminiBackupKey = Boolean(Deno.env.get("GEMINI_API_KEY_2"));
     const hasGroqKey = Boolean(Deno.env.get("GROQ_API_KEY"));
-    if (!hasGeminiKey && !hasGroqKey) {
+    if (!hasGeminiKey && !hasGeminiBackupKey && !hasGroqKey) {
       return new Response(
-        JSON.stringify({ error: "AI generation is not configured. Add GEMINI_API_KEY or GROQ_API_KEY in project secrets, then try again." }),
+        JSON.stringify({ error: "AI generation is not configured. Add GEMINI_API_KEY, GEMINI_API_KEY_2, or GROQ_API_KEY in project secrets, then try again." }),
         { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
