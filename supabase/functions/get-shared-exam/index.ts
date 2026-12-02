@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { questionsWithoutAnswerKeys } from "../_shared/exam-content.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -54,5 +55,8 @@ Deno.serve(async (req) => {
     .maybeSingle();
 
   if (error || !exam) return json({ error: "Exam not found" }, 404);
-  return json(exam);
+  return json({
+    ...exam,
+    questions: questionsWithoutAnswerKeys(exam.questions),
+  });
 });

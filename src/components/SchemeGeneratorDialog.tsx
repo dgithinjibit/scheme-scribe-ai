@@ -28,6 +28,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { columnHeaders, kiswahiliSubjects } from "@/data/curriculum";
 import { useAuth } from "@/hooks/useAuth";
 import type { SubStrandInfo } from "@/data/curriculum/types";
+import { createTextElement } from "@/utils/safePrint";
 
 const INDIGENOUS_LANGUAGES = [
   "Kikuyu (Gĩkũyũ)", "Dholuo", "Kalenjin", "Luhya (Luyia)", "Kamba",
@@ -431,29 +432,70 @@ const SchemeGeneratorDialog = () => {
     const printArea = document.getElementById("scheme-print-area");
     if (!printArea) return;
 
-    const tableHTML = `
-      <div style="text-align:center;margin-bottom:16px;">
-        <h2 style="margin:0;font-size:16pt;">${isSw ? "Mpango wa Kazi" : "Scheme of Work"}</h2>
-        <p style="margin:4px 0;font-size:11pt;">${grade} — ${subject}${term ? ` — ${term}` : ""}${weekNumber ? ` — Week ${weekNumber}` : ""}</p>
-        <p style="margin:0;font-size:9pt;color:#666;">${isSw ? "Mtaala wa CBC - KICD Kenya" : "CBC Curriculum — KICD Kenya"}</p>
-      </div>
-      <table>
-        <thead><tr>${headers.map((h) => `<th>${h}</th>`).join("")}</tr></thead>
-        <tbody>${generatedRows.map((row) => `<tr>
-          <td>${row.week}</td>
-          <td>${row.lesson}</td>
-          <td>${row.strand}</td>
-          <td>${row.subStrand}</td>
-          <td>${row.specificLearningOutcome.replace(/\n/g, "<br/>")}</td>
-          <td>${row.learningExperiences.replace(/\n/g, "<br/>")}</td>
-          <td>${row.keyInquiryQuestion}</td>
-          <td>${row.learningResources}</td>
-          <td>${row.assessmentMethods}</td>
-          <td>${row.reflection}</td>
-        </tr>`).join("")}</tbody>
-      </table>`;
+    const wrapper = document.createElement("div");
+    wrapper.style.fontFamily = "serif";
+    const heading = createTextElement("h2", isSw ? "Mpango wa Kazi" : "Scheme of Work");
+    heading.style.textAlign = "center";
+    heading.style.margin = "0 0 4px";
+    wrapper.append(heading);
 
-    printArea.innerHTML = tableHTML;
+    const details = createTextElement(
+      "p",
+      `${grade} — ${subject}${term ? ` — ${term}` : ""}${weekNumber ? ` — Week ${weekNumber}` : ""}`,
+    );
+    details.style.textAlign = "center";
+    details.style.margin = "4px 0";
+    wrapper.append(details);
+
+    const curriculum = createTextElement(
+      "p",
+      isSw ? "Mtaala wa CBC - KICD Kenya" : "CBC Curriculum — KICD Kenya",
+    );
+    curriculum.style.textAlign = "center";
+    curriculum.style.margin = "0 0 16px";
+    wrapper.append(curriculum);
+
+    const table = document.createElement("table");
+    table.style.width = "100%";
+    table.style.borderCollapse = "collapse";
+    const thead = document.createElement("thead");
+    const headerRow = document.createElement("tr");
+    headers.forEach((header) => {
+      const cell = createTextElement("th", header);
+      cell.style.border = "1px solid #999";
+      cell.style.padding = "5px";
+      headerRow.append(cell);
+    });
+    thead.append(headerRow);
+    table.append(thead);
+
+    const tbody = document.createElement("tbody");
+    generatedRows.forEach((row) => {
+      const tableRow = document.createElement("tr");
+      const values = [
+        String(row.week),
+        String(row.lesson),
+        row.strand,
+        row.subStrand,
+        row.specificLearningOutcome,
+        row.learningExperiences,
+        row.keyInquiryQuestion,
+        row.learningResources,
+        row.assessmentMethods,
+        row.reflection,
+      ];
+      values.forEach((value) => {
+        const cell = createTextElement("td", value ?? "");
+        cell.style.border = "1px solid #999";
+        cell.style.padding = "5px";
+        cell.style.whiteSpace = "pre-wrap";
+        tableRow.append(cell);
+      });
+      tbody.append(tableRow);
+    });
+    table.append(tbody);
+    wrapper.append(table);
+    printArea.replaceChildren(wrapper);
     window.print();
     toast({ title: "PDF Export", description: "Print dialog opened. Select 'Save as PDF' to export." });
   };

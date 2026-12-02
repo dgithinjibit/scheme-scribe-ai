@@ -15,6 +15,13 @@
       "when": 1796019822728,
       "tag": "0001_restrict_scheme_reference_reads",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796188760566,
+      "tag": "0002_secure_exam_access_and_scoring",
+      "breakpoints": true
     }
   ]
 }

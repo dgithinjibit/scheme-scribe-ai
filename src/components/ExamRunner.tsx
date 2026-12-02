@@ -24,10 +24,6 @@ export interface ExamQuestion {
   subStrand: string;
   question: string;
   options?: string[];
-  answerIndex?: number;
-  expectedAnswer?: string;
-  acceptableKeywords?: string[];
-  rubric?: string;
   marks: number;
 }
 
@@ -36,6 +32,8 @@ interface MarkResult {
   max: number;
   correct: boolean;
   feedback?: string;
+  correctAnswer?: string;
+  expectedAnswer?: string;
 }
 
 interface ExamRunnerProps {
@@ -181,96 +179,51 @@ const ExamRunner = ({
     finalElapsedRef.current = elapsed;
     setSubmitting(true);
     setHighlightUnanswered(false);
-    const out: Record<number, MarkResult> = {};
+    try {
+      if (!examId) throw new Error("This exam is not saved yet. Generate it again before submitting.");
+      if (!pupilName?.trim()) throw new Error("Enter the pupil's name before submitting.");
 
-    questions.forEach((q, i) => {
-      if (q.type === "mcq") {
-        const picked = parseInt(answers[i] ?? "-1");
-        const correct = picked === q.answerIndex;
-        out[i] = { awarded: correct ? q.marks : 0, max: q.marks, correct };
+      const { data, error } = await supabase.functions.invoke("submit-exam-attempt", {
+        body: {
+          examId,
+          pupilName: pupilName.trim(),
+          answers: questions.map((_, index) => answers[index] ?? ""),
+          durationSeconds: elapsed,
+        },
+      });
+      if (error) throw error;
+      if (!data || typeof data.results !== "object" || data.results === null) {
+        throw new Error("The exam could not be marked. Please try again.");
       }
-    });
 
-    const aiItems = questions
-      .map((q, i) => ({ q, i }))
-      .filter((x) => x.q.type === "short" || x.q.type === "long")
-      .map((x) => ({
-        index: x.i,
-        type: x.q.type as "short" | "long",
-        question: x.q.question,
-        expectedAnswer: x.q.expectedAnswer || "",
-        acceptableKeywords: x.q.acceptableKeywords || [],
-        rubric: x.q.rubric || "",
-        marks: x.q.marks,
-        studentAnswer: answers[x.i] ?? "",
-      }));
-
-    if (aiItems.length) {
-      try {
-        const { data, error } = await supabase.functions.invoke("mark-exam", {
-          body: { items: aiItems, grade, subject },
-        });
-        if (error) throw error;
-        const list = (data?.results ?? []) as Array<{
-          index: number;
-          awarded: number;
-          feedback: string;
-        }>;
-        list.forEach((r) => {
-          const q = questions[r.index];
-          const awarded = Math.max(0, Math.min(q.marks, Math.round(r.awarded)));
-          out[r.index] = {
-            awarded,
-            max: q.marks,
-            correct: awarded >= q.marks * 0.7,
-            feedback: r.feedback,
-          };
-        });
-      } catch (e) {
-        console.error(e);
-        toast.error("AI marking failed — showing partial results.");
-        aiItems.forEach((it) => {
-          if (!out[it.index])
-            out[it.index] = { awarded: 0, max: it.marks, correct: false };
-        });
+      const scoredResults: Record<number, MarkResult> = {};
+      Object.entries(data.results as Record<string, unknown>).forEach(([rawIndex, value]) => {
+        const index = Number(rawIndex);
+        const question = questions[index];
+        if (!question || typeof value !== "object" || value === null) return;
+        const result = value as Record<string, unknown>;
+        const awarded = Math.max(0, Math.min(question.marks, Math.round(Number(result.awarded))));
+        scoredResults[index] = {
+          awarded,
+          max: question.marks,
+          correct: Boolean(result.correct),
+          ...(typeof result.feedback === "string" ? { feedback: result.feedback } : {}),
+          ...(typeof result.correctAnswer === "string" ? { correctAnswer: result.correctAnswer } : {}),
+          ...(typeof result.expectedAnswer === "string" ? { expectedAnswer: result.expectedAnswer } : {}),
+        };
+      });
+      if (Object.keys(scoredResults).length !== questions.length) {
+        throw new Error("The exam result was incomplete. Please submit again.");
       }
-    }
 
-    setResults(out);
-    setSubmitting(false);
-
-    const totalMaxNow = questions.reduce((s, q) => s + q.marks, 0);
-    const awardedNow = Object.values(out).reduce((s, r) => s + r.awarded, 0);
-    const percentNow = totalMaxNow
-      ? Math.round((awardedNow / totalMaxNow) * 100)
-      : 0;
-
-    if (examId && pupilName?.trim()) {
-      try {
-        const { data: userData } = await supabase.auth.getUser();
-        const ownerId = userData?.user?.id;
-        if (ownerId) {
-          const detailsWithMeta = {
-            results: out,
-            durationSeconds: finalElapsedRef.current,
-          };
-          await supabase.from("exam_attempts").insert({
-            exam_id: examId,
-            owner_id: ownerId,
-            pupil_name: pupilName.trim(),
-            grade,
-            subject,
-            term,
-            awarded: awardedNow,
-            total: totalMaxNow,
-            percent: percentNow,
-            details: detailsWithMeta as never,
-          });
-          toast.success(`Saved ${pupilName}'s score to dashboard`);
-        }
-      } catch (err) {
-        console.error("Failed to save attempt:", err);
-      }
+      setResults(scoredResults);
+      clearSaved();
+      toast.success(`Saved ${pupilName.trim()}'s score to dashboard`);
+    } catch (error) {
+      console.error("Exam submission failed:", error);
+      toast.error(error instanceof Error ? error.message : "The exam could not be submitted.");
+    } finally {
+      setSubmitting(false);
     }
   };
 

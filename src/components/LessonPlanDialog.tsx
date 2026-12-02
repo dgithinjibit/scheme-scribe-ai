@@ -12,6 +12,7 @@ import { Loader2, Sparkles, Download, FileDown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { createTextElement } from "@/utils/safePrint";
 import type { SchemeRow } from "@/data/curriculum";
 import { kiswahiliSubjects } from "@/data/curriculum";
 
@@ -104,43 +105,67 @@ const LessonPlanDialog = ({ open, onOpenChange, row, grade, subject, term }: Les
     const printArea = document.getElementById("lesson-plan-print");
     if (!printArea) return;
 
-    printArea.innerHTML = `
-      <div style="font-family: serif; max-width: 800px; margin: 0 auto; padding: 20px;">
-        <h1 style="text-align:center; font-size:18pt; margin-bottom:4px;">${plan.title}</h1>
-        <p style="text-align:center; color:#666; font-size:10pt; margin-bottom:16px;">${grade} — ${subject} — ${plan.duration}</p>
-        
-        <table style="width:100%; border-collapse:collapse; font-size:10pt; margin-bottom:16px;">
-          <tr><td style="border:1px solid #ccc; padding:6px; font-weight:bold; width:30%;">Strand</td><td style="border:1px solid #ccc; padding:6px;">${plan.strand}</td></tr>
-          <tr><td style="border:1px solid #ccc; padding:6px; font-weight:bold;">Sub-Strand</td><td style="border:1px solid #ccc; padding:6px;">${plan.subStrand}</td></tr>
-          <tr><td style="border:1px solid #ccc; padding:6px; font-weight:bold;">Key Inquiry Question</td><td style="border:1px solid #ccc; padding:6px;">${plan.keyInquiryQuestion}</td></tr>
-        </table>
+    const wrapper = document.createElement("div");
+    wrapper.style.fontFamily = "serif";
+    wrapper.style.maxWidth = "800px";
+    wrapper.style.margin = "0 auto";
+    wrapper.style.padding = "20px";
 
-        <h3 style="font-size:12pt; margin:12px 0 6px;">Learning Objectives</h3>
-        <ul style="margin:0; padding-left:20px; font-size:10pt;">${plan.objectives.map(o => `<li>${o}</li>`).join("")}</ul>
+    const title = createTextElement("h1", plan.title);
+    title.style.textAlign = "center";
+    title.style.marginBottom = "4px";
+    wrapper.append(title);
 
-        <h3 style="font-size:12pt; margin:12px 0 6px;">Introduction (${plan.introduction.duration})</h3>
-        <ul style="margin:0; padding-left:20px; font-size:10pt;">${plan.introduction.activities.map(a => `<li>${a}</li>`).join("")}</ul>
+    const details = createTextElement("p", `${grade} — ${subject} — ${plan.duration}`);
+    details.style.textAlign = "center";
+    details.style.marginBottom = "16px";
+    wrapper.append(details);
 
-        <h3 style="font-size:12pt; margin:12px 0 6px;">Lesson Development (${plan.development.duration})</h3>
-        <ul style="margin:0; padding-left:20px; font-size:10pt;">${plan.development.activities.map(a => `<li>${a}</li>`).join("")}</ul>
+    const addInfoRow = (label: string, value: string) => {
+      const row = document.createElement("tr");
+      const labelCell = createTextElement("td", label);
+      labelCell.style.fontWeight = "bold";
+      const valueCell = createTextElement("td", value);
+      [labelCell, valueCell].forEach((cell) => {
+        cell.style.border = "1px solid #ccc";
+        cell.style.padding = "6px";
+      });
+      row.append(labelCell, valueCell);
+      return row;
+    };
 
-        <h3 style="font-size:12pt; margin:12px 0 6px;">Conclusion (${plan.conclusion.duration})</h3>
-        <ul style="margin:0; padding-left:20px; font-size:10pt;">${plan.conclusion.activities.map(a => `<li>${a}</li>`).join("")}</ul>
+    const infoTable = document.createElement("table");
+    infoTable.style.width = "100%";
+    infoTable.style.borderCollapse = "collapse";
+    infoTable.style.marginBottom = "16px";
+    infoTable.append(
+      addInfoRow("Strand", plan.strand),
+      addInfoRow("Sub-Strand", plan.subStrand),
+      addInfoRow("Key Inquiry Question", plan.keyInquiryQuestion),
+    );
+    wrapper.append(infoTable);
 
-        <h3 style="font-size:12pt; margin:12px 0 6px;">Assessment</h3>
-        <ul style="margin:0; padding-left:20px; font-size:10pt;">${plan.assessment.map(a => `<li>${a}</li>`).join("")}</ul>
+    const appendListSection = (heading: string, entries: string[]) => {
+      wrapper.append(createTextElement("h3", heading));
+      const list = document.createElement("ul");
+      list.style.paddingLeft = "20px";
+      entries.forEach((entry) => list.append(createTextElement("li", entry)));
+      wrapper.append(list);
+    };
 
-        <h3 style="font-size:12pt; margin:12px 0 6px;">Differentiation</h3>
-        <p style="font-size:10pt;"><strong>Advanced learners:</strong> ${plan.differentiation.advanced}</p>
-        <p style="font-size:10pt;"><strong>Struggling learners:</strong> ${plan.differentiation.struggling}</p>
+    appendListSection("Learning Objectives", plan.objectives);
+    appendListSection(`Introduction (${plan.introduction.duration})`, plan.introduction.activities);
+    appendListSection(`Lesson Development (${plan.development.duration})`, plan.development.activities);
+    appendListSection(`Conclusion (${plan.conclusion.duration})`, plan.conclusion.activities);
+    appendListSection("Assessment", plan.assessment);
+    wrapper.append(createTextElement("h3", "Differentiation"));
+    wrapper.append(createTextElement("p", `Advanced learners: ${plan.differentiation.advanced}`));
+    wrapper.append(createTextElement("p", `Struggling learners: ${plan.differentiation.struggling}`));
+    appendListSection("Resources", plan.resources);
+    wrapper.append(createTextElement("h3", "Teacher's Reflection"));
+    wrapper.append(createTextElement("p", plan.teacherReflection));
 
-        <h3 style="font-size:12pt; margin:12px 0 6px;">Resources</h3>
-        <ul style="margin:0; padding-left:20px; font-size:10pt;">${plan.resources.map(r => `<li>${r}</li>`).join("")}</ul>
-
-        <h3 style="font-size:12pt; margin:12px 0 6px;">Teacher's Reflection</h3>
-        <p style="font-size:10pt; border:1px dashed #ccc; padding:12px; min-height:60px;">${plan.teacherReflection}</p>
-      </div>
-    `;
+    printArea.replaceChildren(wrapper);
     window.print();
   };
 

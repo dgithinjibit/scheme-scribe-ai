@@ -29,6 +29,7 @@ export type Database = {
           term: string
           total: number
         }
+        ComputedFields: never
         Insert: {
           awarded: number
           created_at?: string
@@ -73,17 +74,18 @@ export type Database = {
           created_by: string
           grade: string
           id: string
-          questions: Json
+          questions: NonNullable<Json>
           subject: string
           term: string
           total_marks: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
           grade: string
           id?: string
-          questions: Json
+          questions: NonNullable<Json>
           subject: string
           term: string
           total_marks?: number
@@ -93,7 +95,7 @@ export type Database = {
           created_by?: string
           grade?: string
           id?: string
-          questions?: Json
+          questions?: NonNullable<Json>
           subject?: string
           term?: string
           total_marks?: number
@@ -103,7 +105,7 @@ export type Database = {
       generated_resources: {
         Row: {
           additional_info: string | null
-          content: Json
+          content: NonNullable<Json>
           created_at: string
           grade: string
           id: string
@@ -115,9 +117,10 @@ export type Database = {
           term: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           additional_info?: string | null
-          content: Json
+          content: NonNullable<Json>
           created_at?: string
           grade: string
           id?: string
@@ -131,7 +134,7 @@ export type Database = {
         }
         Update: {
           additional_info?: string | null
-          content?: Json
+          content?: NonNullable<Json>
           created_at?: string
           grade?: string
           id?: string
@@ -154,6 +157,7 @@ export type Database = {
           id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string
@@ -186,6 +190,7 @@ export type Database = {
           term: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           feedback_text?: string | null
@@ -236,6 +241,7 @@ export type Database = {
           title: string | null
           url: string
         }
+        ComputedFields: never
         Insert: {
           content_snippet?: string | null
           description?: string | null

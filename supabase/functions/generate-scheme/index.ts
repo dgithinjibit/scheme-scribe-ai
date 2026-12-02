@@ -1,3 +1,4 @@
+import { getAuthenticatedUserId } from "../_shared/auth.ts";
 import { withProviderFallback } from "../_shared/provider-fallback.ts";
 
 const corsHeaders = {
@@ -1143,6 +1144,20 @@ async function fetchReferenceContext(grade: string, subject: string, strand: str
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
+  }
+  if (req.method !== "POST") {
+    return new Response(JSON.stringify({ error: "Method not allowed" }), {
+      status: 405,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
+  const userId = await getAuthenticatedUserId(req);
+  if (!userId) {
+    return new Response(JSON.stringify({ error: "Sign in to generate a scheme." }), {
+      status: 401,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
   }
 
   try {

@@ -79,8 +79,18 @@ const Index = () => {
           Generate professional, CBC-compliant Schemes of Work and Lesson Plans in seconds. Built for Kenyan teachers, by educators.
         </p>
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-          <SchemeGeneratorDialog />
-          <ExamGeneratorDialog />
+          {loading ? (
+            <span className="text-sm text-muted-foreground">Checking sign-in…</span>
+          ) : user ? (
+            <>
+              <SchemeGeneratorDialog />
+              <ExamGeneratorDialog />
+            </>
+          ) : (
+            <Button size="lg" onClick={() => navigate("/auth")} className="gap-2">
+              <LogIn className="w-4 h-4" /> Sign in to generate
+            </Button>
+          )}
         </div>
       </header>
 

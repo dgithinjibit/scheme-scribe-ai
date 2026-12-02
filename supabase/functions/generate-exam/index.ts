@@ -4,6 +4,9 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+import { getAuthenticatedUserId } from "../_shared/auth.ts";
+import { questionsWithoutAnswerKeys } from "../_shared/exam-content.ts";
+
 interface SubStrandInfo {
   name: string;
   lessons: number;
@@ -332,6 +335,20 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
+  if (req.method !== "POST") {
+    return new Response(JSON.stringify({ error: "Method not allowed" }), {
+      status: 405,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
+  const createdBy = await getAuthenticatedUserId(req);
+  if (!createdBy) {
+    return new Response(JSON.stringify({ error: "Sign in to generate an exam." }), {
+      status: 401,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
 
   try {
     const body = await req.json();
@@ -362,8 +379,11 @@ Deno.serve(async (req) => {
     }
 
     // ── Cache lookup: reuse existing exam for (grade, subject, term) ──
-    const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
-    const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
+    const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!SUPABASE_URL || !SERVICE_KEY) {
+      throw new Error("Exam storage is unavailable");
+    }
     const admin = createClient(SUPABASE_URL, SERVICE_KEY);
 
     if (!forceRefresh) {
@@ -373,13 +393,14 @@ Deno.serve(async (req) => {
         .eq("grade", grade)
         .eq("subject", subject)
         .eq("term", term)
+        .eq("created_by", createdBy)
         .maybeSingle();
       if (cached?.questions?.length) {
         console.log(`Cache hit for ${grade}/${subject}/${term}`);
         return new Response(
           JSON.stringify({
             examId: cached.id,
-            questions: cached.questions,
+            questions: questionsWithoutAnswerKeys(cached.questions),
             cached: true,
             meta: { grade, subject, term, total: cached.questions.length },
           }),
@@ -387,14 +408,6 @@ Deno.serve(async (req) => {
         );
       }
     }
-
-    // Identify caller (teacher) for created_by
-    const authHeader = req.headers.get("Authorization") || "";
-    const userClient = createClient(SUPABASE_URL, Deno.env.get("SUPABASE_ANON_KEY")!, {
-      global: { headers: { Authorization: authHeader } },
-    });
-    const { data: userData } = await userClient.auth.getUser();
-    const createdBy = userData?.user?.id;
 
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
@@ -473,8 +486,15 @@ Deno.serve(async (req) => {
     }
 
     // Persist to cache so future pupils on any device get the same paper
+    if (!questions.length) {
+      return new Response(JSON.stringify({ error: "No valid exam questions were generated." }), {
+        status: 422,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     let examId: string | null = null;
-    if (createdBy && questions.length) {
+    if (questions.length) {
       const totalMarks = questions.reduce((s, q) => s + (q.marks || 0), 0);
       const { data: upserted, error: upsertErr } = await admin
         .from("exams")
@@ -487,18 +507,24 @@ Deno.serve(async (req) => {
             questions,
             total_marks: totalMarks,
           },
-          { onConflict: "grade,subject,term" }
+          { onConflict: "created_by,grade,subject,term" }
         )
         .select("id")
         .single();
-      if (upsertErr) console.error("Cache write failed:", upsertErr);
-      else examId = upserted?.id ?? null;
+      if (upsertErr || !upserted?.id) {
+        console.error("Exam cache write failed:", upsertErr);
+        return new Response(JSON.stringify({ error: "Could not save this exam securely. Please try again." }), {
+          status: 500,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      examId = upserted.id;
     }
 
     return new Response(
       JSON.stringify({
         examId,
-        questions,
+        questions: questionsWithoutAnswerKeys(questions),
         cached: false,
         meta: { grade, subject, term, total: questions.length },
       }),

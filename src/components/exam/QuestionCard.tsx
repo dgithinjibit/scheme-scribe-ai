@@ -13,6 +13,8 @@ interface MarkResult {
   max: number;
   correct: boolean;
   feedback?: string;
+  correctAnswer?: string;
+  expectedAnswer?: string;
 }
 
 interface Props {
@@ -110,7 +112,7 @@ const QuestionCard = forwardRef<HTMLDivElement, Props>(function QuestionCard(
           disabled={disabled}
         >
           {question.options.map((opt, oi) => {
-            const isCorrect = result && oi === question.answerIndex;
+            const isCorrect = result && question.options?.[oi] === result.correctAnswer;
             const isPicked = parseInt(answer ?? "-1") === oi;
             return (
               <div
@@ -174,18 +176,16 @@ const QuestionCard = forwardRef<HTMLDivElement, Props>(function QuestionCard(
 
       {result && (
         <div className="text-xs pt-2 border-t space-y-1.5">
-          {question.type === "mcq" &&
-            question.options &&
-            question.answerIndex !== undefined && (
+          {question.type === "mcq" && result.correctAnswer && (
               <p className="text-muted-foreground">
                 <strong className="text-foreground">Correct answer:</strong>{" "}
-                {question.options[question.answerIndex]}
+                {result.correctAnswer}
               </p>
             )}
-          {question.type === "short" && question.expectedAnswer && (
+          {question.type === "short" && result.expectedAnswer && (
             <p className="text-muted-foreground">
               <strong className="text-foreground">Expected:</strong>{" "}
-              {question.expectedAnswer}
+              {result.expectedAnswer}
             </p>
           )}
           {result.feedback && (
