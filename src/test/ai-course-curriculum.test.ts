@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getHardcodedStrands, getLessonsPerWeek } from "@/data/curriculum";
+import { getHardcodedStrands, getLessonsPerWeek, getSubjectsForGrade } from "@/data/curriculum";
 
 const aiGrades = [
   { grade: "Grade 6", weeklyLessons: 2, termLessons: 66 },
@@ -11,6 +11,10 @@ const aiGrades = [
   { grade: "Grade 12", weeklyLessons: 4, termLessons: 132 },
 ];
 
+const emergingTechGrades = [
+  "Grade 6", "Grade 7", "Grade 8", "Grade 9", "Grade 10", "Grade 11", "Grade 12",
+];
+
 function getSubStrand(grade: string, targetName: string) {
   const strands = getHardcodedStrands(grade, "AI");
   if (!strands) return undefined;
@@ -18,6 +22,26 @@ function getSubStrand(grade: string, targetName: string) {
 }
 
 describe("AI engineering course mapping", () => {
+  it("offers AI and Blockchain with registered curriculum from Grade 6 through Grade 12", () => {
+    for (const grade of emergingTechGrades) {
+      const subjects = getSubjectsForGrade(grade);
+
+      expect(subjects).toContain("AI");
+      expect(subjects).toContain("Blockchain");
+      expect(getHardcodedStrands(grade, "AI")).not.toBeNull();
+      expect(getHardcodedStrands(grade, "Blockchain")).not.toBeNull();
+    }
+  });
+
+  it("keeps AI and Blockchain off subject menus before Grade 6", () => {
+    for (const grade of ["Grade 1", "Grade 2", "Grade 3", "Grade 4", "Grade 5"]) {
+      const subjects = getSubjectsForGrade(grade);
+
+      expect(subjects).not.toContain("AI");
+      expect(subjects).not.toContain("Blockchain");
+    }
+  });
+
   it("preserves the existing weekly and per-term lesson allocations", () => {
     for (const { grade, weeklyLessons, termLessons } of aiGrades) {
       const strands = getHardcodedStrands(grade, "AI");
