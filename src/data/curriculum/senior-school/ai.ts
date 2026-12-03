@@ -729,32 +729,32 @@ export const grade10AI: StrandInfo[] = build([
     ]),
   ],
   [
-    ss("3.1 Programming Fundamentals for AI", 8, "Which programming ideas and environment practices underpin reproducible AI work?", [
+    ss("3.1 Programming Fundamentals for AI", 12, "Which programming ideas and environment practices underpin reproducible AI work?", [
       "explain how functions, data structures, iteration and isolated virtual environments support AI programs",
       "practice creating and activating a Python virtual environment, installing project packages and recording dependencies in requirements.txt",
       "value readable code, reproducible environments and careful documentation when sharing AI work",
     ], [
       "Learners implement a small data-processing program inside an isolated Python virtual environment",
-      "Learners record dependencies in requirements.txt and reproduce the project setup in a second environment",
-      "Learners review one another's setup instructions and code for clarity and reproducibility",
+      "Learners record dependencies in requirements.txt, use NumPy arrays for small numerical tasks, and reproduce the setup in a second environment",
+      "Learners review one another's setup instructions and NumPy code for clarity and reproducibility",
     ]),
-    ss("3.2 Introduction to MeTTa", 8, "How does MeTTa let us program with knowledge itself?", [
-      "explain the syntax and evaluation model of MeTTa",
-      "construct MeTTa programs that define atoms, types and rewrite rules",
-      "appreciate declarative programming as a route to general reasoning",
+    ss("3.2 Perceptrons and Linear Classification", 6, "How can a small neural model separate two classes of examples?", [
+      "explain how inputs, weights, bias and an activation function determine a perceptron's linear decision boundary",
+      "build a single-layer perceptron in Python and apply it to classify two linearly separable classes",
+      "value evidence-based testing and clear explanations of a classifier's limits",
     ], [
-      "Learners install or access a MeTTa environment and run examples",
-      "Learners write atoms, grounded values and simple rewrite rules",
-      "Learners query a MeTTa knowledge base and trace the evaluation",
+      "Learners label inputs, weights, bias and the activation step in a perceptron diagram",
+      "Learners build a small Python perceptron and test it on a teacher-prepared two-class data set",
+      "Learners plot or tabulate the resulting decision boundary and record examples it misclassifies",
     ]),
-    ss("3.3 Introduction to Wolfram Language", 8, "How does a computational language shorten AI work?", [
-      "explain the symbolic and computational design of Wolfram Language",
-      "construct Wolfram Language expressions for computation and data analysis",
-      "value expressive tools that reduce repetitive work",
+    ss("3.3 MSE, Gradient Descent and Backpropagation", 6, "How can a neural network use its errors to improve its predictions?", [
+      "describe mean-squared error, gradient-descent updates and matrix multiplication in forward and backward passes",
+      "apply NumPy matrix operations and backpropagation to train a small multilayer perceptron",
+      "appreciate mathematical accuracy, transparent experiments and careful interpretation of model performance",
     ], [
-      "Learners evaluate symbolic and numeric expressions in a notebook",
-      "Learners use built-in data and plotting functions",
-      "Learners solve a mathematics problem symbolically and numerically",
+      "Learners calculate mean-squared error and one gradient-descent update for a small worked example",
+      "Learners apply NumPy matrix multiplication to a forward pass and backpropagation for a two-layer network",
+      "Learners train and validate a small multilayer perceptron, then compare its errors with a simple baseline",
     ]),
   ],
   [
@@ -895,7 +895,7 @@ export const grade11AI: StrandInfo[] = build([
     ]),
   ],
   [
-    ss("3.1 Advanced MeTTa Programming", 8, "How do we express complex reasoning in MeTTa?", [
+    ss("3.1 Advanced MeTTa Programming", 6, "How do we express complex reasoning in MeTTa?", [
       "explain non-determinism, types and pattern matching in MeTTa",
       "construct MeTTa programs that perform multi-step inference",
       "value elegance and clarity in declarative code",
@@ -904,22 +904,31 @@ export const grade11AI: StrandInfo[] = build([
       "Learners implement multi-step inference chains",
       "Learners trace non-deterministic evaluation results",
     ]),
-    ss("3.2 Machine Learning in Wolfram Language", 8, "How fast can we go from data to a trained model?", [
-      "outline the built-in machine learning functions of Wolfram Language",
-      "construct and evaluate models using these built-in functions",
-      "appreciate high-level tooling for rapid experimentation",
+    ss("3.2 Deep Learning with PyTorch Tensors and Autograd", 6, "How does PyTorch track tensor operations to calculate gradients?", [
+      "describe how PyTorch tensors represent multidimensional data and how autograd tracks operations to calculate gradients",
+      "demonstrate tensor creation, manipulation and automatic differentiation with PyTorch autograd",
+      "value efficient, reproducible use of deep-learning tools and careful interpretation of their outputs",
     ], [
-      "Learners train classifiers and predictors on supplied data",
-      "Learners inspect model information and performance reports",
-      "Learners compare the built-in model with a hand-built one",
+      "Learners create and reshape PyTorch tensors using a teacher-prepared data set",
+      "Learners calculate a gradient with autograd and compare it with a worked numerical example",
+      "Learners build a small tensor-based model and record its inputs, outputs and limitations",
     ]),
-    ss("3.3 Neural Networks, Attention and Transformer Models", 8, "How do transformer models use context to process a sequence?", [
-      "explain how attention relates different parts of a sequence in a transformer model",
-      "construct and test a small neural-network or attention demonstration with prepared data",
-      "value careful testing and documentation of model limitations",
+    ss("3.3 Neural Network Training, Optimization and Transfer Learning", 6, "How can training choices and pre-trained models improve a neural network responsibly?", [
+      "explain how optimizers, regularisation, validation and transfer learning affect neural-network training",
+      "build and validate a PyTorch model with an optimizer, then apply transfer learning with an approved pre-trained network",
+      "commit to disciplined validation and ethical reuse of model weights and data",
     ], [
-      "Learners trace a token sequence through a visual model of attention and a transformer block",
-      "Learners build or run a small supervised neural-network demonstration using a prepared data set",
+      "Learners compare training and validation curves for models trained with different optimizer settings",
+      "Learners add a regularisation method, measure its effect and report remaining errors",
+      "Learners adapt an approved pre-trained model for a small classification task and document its license and limits",
+    ]),
+    ss("3.4 Attention Mechanisms and Transformer Architectures", 6, "How do attention and transformer blocks represent relationships within a sequence?", [
+      "describe how attention weights, positional information and transformer blocks help represent sequence relationships",
+      "build or examine a small attention demonstration with prepared data and explain its outputs",
+      "appreciate careful evaluation and transparent reporting of transformer capabilities and limits",
+    ], [
+      "Learners trace attention weights across a short, teacher-prepared token sequence",
+      "Learners compare a visual attention calculation with outputs from a small transformer demonstration",
       "Learners change one setting at a time, compare outputs and keep an experiment log",
     ]),
   ],

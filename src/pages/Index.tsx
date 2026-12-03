@@ -43,24 +43,24 @@ const Index = () => {
       </div>
 
       {/* Top nav */}
-      <nav className="flex items-center justify-end gap-2 px-6 py-3 border-b border-border">
+      <nav className="flex min-w-0 flex-wrap items-center justify-end gap-1.5 border-b border-border px-3 py-3 sm:gap-2 sm:px-6">
         {!loading && (
           user ? (
-            <div className="flex items-center gap-3">
-              <span className="text-sm text-muted-foreground flex items-center gap-1.5">
-                <User className="w-4 h-4" />
+            <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
+              <span className="flex max-w-32 min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground sm:max-w-56 sm:text-sm">
+                <User className="h-4 w-4 shrink-0" />
                 {user.user_metadata?.full_name || user.email}
               </span>
-              <Button variant="ghost" size="sm" onClick={() => navigate("/dashboard")} className="gap-1.5">
-                <LayoutDashboard className="w-4 h-4" /> Dashboard
+              <Button variant="ghost" size="sm" onClick={() => navigate("/dashboard")} className="gap-1.5 px-2 sm:px-3" aria-label="Dashboard">
+                <LayoutDashboard className="h-4 w-4 shrink-0" /> <span className="hidden sm:inline">Dashboard</span>
               </Button>
-              <Button variant="ghost" size="sm" onClick={signOut} className="gap-1.5">
-                <LogOut className="w-4 h-4" /> Sign Out
+              <Button variant="ghost" size="sm" onClick={signOut} className="gap-1.5 px-2 sm:px-3" aria-label="Sign out">
+                <LogOut className="h-4 w-4 shrink-0" /> <span className="hidden sm:inline">Sign Out</span>
               </Button>
             </div>
           ) : (
-            <Button variant="outline" size="sm" onClick={() => navigate("/auth")} className="gap-1.5">
-              <LogIn className="w-4 h-4" /> Sign In
+            <Button variant="outline" size="sm" onClick={() => navigate("/auth")} className="gap-1.5 px-2 sm:px-3" aria-label="Sign in">
+              <LogIn className="h-4 w-4 shrink-0" /> <span className="hidden sm:inline">Sign In</span>
             </Button>
           )
         )}
@@ -68,17 +68,17 @@ const Index = () => {
       </nav>
 
       {/* Hero */}
-      <header className="flex-1 flex flex-col items-center justify-center px-6 py-20 text-center">
+      <header className="flex flex-1 flex-col items-center justify-center px-4 py-12 text-center sm:px-6 sm:py-20">
         <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-secondary px-4 py-1.5 text-xs font-medium text-secondary-foreground">
           🇰🇪 KICD CBC Curriculum Tool
         </div>
-        <h1 className="font-serif text-5xl md:text-6xl font-bold tracking-tight text-foreground max-w-3xl leading-tight">
+        <h1 className="max-w-3xl font-serif text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-5xl md:text-6xl">
           Schemer
         </h1>
-        <p className="mt-4 text-lg text-muted-foreground max-w-xl">
+        <p className="mt-4 max-w-xl text-base text-muted-foreground sm:text-lg">
           Generate professional, CBC-compliant Schemes of Work and Lesson Plans in seconds. Built for Kenyan teachers, by educators.
         </p>
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+        <div className="mt-8 flex w-full flex-col items-stretch justify-center gap-3 sm:w-auto sm:flex-row sm:items-center">
           {loading ? (
             <span className="text-sm text-muted-foreground">Checking sign-in…</span>
           ) : user ? (
