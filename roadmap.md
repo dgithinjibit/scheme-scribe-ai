@@ -1,5 +1,13 @@
 # Grade 6+ Curriculum and Generation Release
 
+## Saved teaching-resource library and curriculum references
+
+- [ ] Automatically save generated schemes and lesson plans to the signed-in teacher's account.
+- [ ] Add owner-only dashboard tabs for schemes, lesson plans, and exam results; open and edit saved schemes without regenerating.
+- [ ] Apply CC BY-NC 4.0 attribution to saved and exported teaching materials.
+- [ ] Integrate the four agreed AI learning resources into curriculum lessons and generated resource prompts.
+- [ ] Add tests for curriculum references, saved-scheme matching, and existing lesson allocations.
+
 ## Mobile experience and senior AI deep-learning curriculum
 
 - [ ] Make grade dropdowns, dialogs, navigation, and scheme preview usable on phone screens.

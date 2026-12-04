@@ -22,6 +22,13 @@
       "when": 1796188760566,
       "tag": "0002_secure_exam_access_and_scoring",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796364497280,
+      "tag": "0003_allow_owner_edits_generated_resources",
+      "breakpoints": true
     }
   ]
 }
