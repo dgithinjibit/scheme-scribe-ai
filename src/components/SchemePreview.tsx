@@ -1,5 +1,6 @@
 import { ArrowLeftRight } from "lucide-react";
 import { SchemeRow, columnHeaders, kiswahiliSubjects } from "@/data/curriculum";
+import { RESOURCE_ATTRIBUTION } from "@/utils/resourceLicense";
 
 interface SchemePreviewProps {
   rows: SchemeRow[];
@@ -24,6 +25,7 @@ const SchemePreview = ({ rows, subject, grade, strand }: SchemePreviewProps) => 
         <p className="text-xs text-muted-foreground">
           {isSw ? "Mtaala wa CBC - KICD Kenya" : "CBC Curriculum — KICD Kenya"}
         </p>
+        <p className="text-xs text-muted-foreground">{RESOURCE_ATTRIBUTION}</p>
       </div>
 
       <p className="flex items-center justify-end gap-1 text-xs text-muted-foreground sm:hidden" aria-hidden="true">

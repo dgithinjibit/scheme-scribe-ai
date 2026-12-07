@@ -15,6 +15,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { createTextElement } from "@/utils/safePrint";
 import type { SchemeRow } from "@/data/curriculum";
 import { kiswahiliSubjects } from "@/data/curriculum";
+import { RESOURCE_ATTRIBUTION } from "@/utils/resourceLicense";
 
 interface LessonPlanDialogProps {
   open: boolean;
@@ -78,7 +79,7 @@ const LessonPlanDialog = ({ open, onOpenChange, row, grade, subject, term }: Les
 
       // Save to database if authenticated
       if (user) {
-        await supabase.from("generated_resources" as any).insert({
+        const { error: saveError } = await supabase.from("generated_resources" as any).insert({
           user_id: user.id,
           resource_type: "lesson_plan",
           grade,
@@ -87,8 +88,15 @@ const LessonPlanDialog = ({ open, onOpenChange, row, grade, subject, term }: Les
           sub_strand: row.subStrand,
           term,
           content: data.plan,
-          input_params: { row, additionalNotes },
+          input_params: { row, additionalNotes, weekNumber: row.week },
         } as any);
+        if (saveError) {
+          toast({ title: "Lesson plan created but not saved", description: "Please try again from your dashboard later.", variant: "destructive" });
+          return;
+        }
+      } else {
+        toast({ title: "Lesson plan created but not saved", description: "Sign in to keep this plan in your account.", variant: "destructive" });
+        return;
       }
 
       toast({ title: "Lesson Plan Generated!" });
@@ -120,6 +128,11 @@ const LessonPlanDialog = ({ open, onOpenChange, row, grade, subject, term }: Les
     details.style.textAlign = "center";
     details.style.marginBottom = "16px";
     wrapper.append(details);
+
+    const attribution = createTextElement("p", RESOURCE_ATTRIBUTION);
+    attribution.style.textAlign = "center";
+    attribution.style.fontSize = "12px";
+    wrapper.append(attribution);
 
     const addInfoRow = (label: string, value: string) => {
       const row = document.createElement("tr");
@@ -223,6 +236,7 @@ const LessonPlanDialog = ({ open, onOpenChange, row, grade, subject, term }: Les
                 <div className="text-center space-y-1">
                   <h3 className="font-serif text-lg font-bold">{plan.title}</h3>
                   <p className="text-sm text-muted-foreground">{grade} — {subject} — {plan.duration}</p>
+                  <p className="text-xs text-muted-foreground">{RESOURCE_ATTRIBUTION}</p>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">

@@ -22,6 +22,8 @@ import DashboardEmptyState from "@/components/dashboard/DashboardEmptyState";
 import Leaderboard from "@/components/dashboard/Leaderboard";
 import { downloadAttemptsCsv } from "@/utils/exportAttempts";
 import { formatDuration } from "@/hooks/useExamTimer";
+import { SavedResourcesTab } from "@/components/dashboard/SavedResourcesTab";
+import type { SavedResourceRecord } from "@/utils/schemeResources";
 
 interface Attempt {
   id: string;
@@ -40,6 +42,7 @@ const Dashboard = () => {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const [attempts, setAttempts] = useState<Attempt[]>([]);
+  const [resources, setResources] = useState<SavedResourceRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedPupil, setSelectedPupil] = useState<string | null>(null);
 
@@ -50,14 +53,27 @@ const Dashboard = () => {
   useEffect(() => {
     if (!user) return;
     (async () => {
-      const { data, error } = await supabase
-        .from("exam_attempts")
-        .select(
-          "id, pupil_name, grade, subject, term, awarded, total, percent, created_at, details",
-        )
-        .order("created_at", { ascending: false });
-      if (error) console.error(error);
-      else setAttempts((data ?? []) as unknown as Attempt[]);
+      setLoading(true);
+      const [attemptResult, resourceResult] = await Promise.all([
+        supabase
+          .from("exam_attempts")
+          .select("id, pupil_name, grade, subject, term, awarded, total, percent, created_at, details")
+          .eq("owner_id", user.id)
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("generated_resources" as any)
+          .select("id, user_id, resource_type, grade, subject, term, strand, sub_strand, content, input_params, additional_info, created_at")
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: false }),
+      ]);
+      if (attemptResult.error) console.error(attemptResult.error);
+      else setAttempts((attemptResult.data ?? []) as unknown as Attempt[]);
+      if (resourceResult.error) {
+        console.error(resourceResult.error);
+        toast.error("Could not load your saved teaching resources.");
+      } else {
+        setResources((resourceResult.data ?? []) as unknown as SavedResourceRecord[]);
+      }
       setLoading(false);
     })();
   }, [user]);
@@ -154,6 +170,29 @@ const Dashboard = () => {
       </header>
 
       <main className="container max-w-6xl mx-auto px-4 py-8">
+        <Tabs defaultValue="schemes" className="space-y-6">
+          <TabsList className="grid w-full max-w-2xl grid-cols-3">
+            <TabsTrigger value="schemes">Schemes</TabsTrigger>
+            <TabsTrigger value="lesson-plans">Lesson Plans</TabsTrigger>
+            <TabsTrigger value="pupils">Pupil Assessments</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="schemes" className="mt-0">
+            <SavedResourcesTab
+              resources={resources}
+              kind="scheme"
+              onResourceUpdated={(updated) => setResources((current) => current.map((item) => item.id === updated.id ? updated : item))}
+            />
+          </TabsContent>
+          <TabsContent value="lesson-plans" className="mt-0">
+            <SavedResourcesTab
+              resources={resources}
+              kind="lesson_plan"
+              onResourceUpdated={(updated) => setResources((current) => current.map((item) => item.id === updated.id ? updated : item))}
+            />
+          </TabsContent>
+
+          <TabsContent value="pupils" className="mt-0">
         {pupils.length === 0 ? (
           <DashboardEmptyState onStart={() => navigate("/")} />
         ) : !selected ? (
@@ -342,6 +381,8 @@ const Dashboard = () => {
             </Card>
           </>
         )}
+          </TabsContent>
+        </Tabs>
       </main>
     </div>
   );

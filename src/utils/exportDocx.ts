@@ -3,6 +3,7 @@ import { Document, Packer, Table, TableRow, TableCell, Paragraph, TextRun, Width
 import { saveAs } from "file-saver";
 import type { SchemeRow } from "@/data/curriculum/types";
 import { columnHeaders, kiswahiliSubjects } from "@/data/curriculum";
+import { RESOURCE_ATTRIBUTION } from "@/utils/resourceLicense";
 
 export async function exportSchemeToDocx(
   rows: SchemeRow[],
@@ -134,6 +135,10 @@ export async function exportSchemeToDocx(
             ],
           }),
           table,
+          new Paragraph({
+            spacing: { before: 240 },
+            children: [new TextRun({ text: RESOURCE_ATTRIBUTION, size: 16, font: "Calibri" })],
+          }),
         ],
       },
     ],
