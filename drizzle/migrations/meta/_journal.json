@@ -29,6 +29,13 @@
       "when": 1796364497280,
       "tag": "0003_allow_owner_edits_generated_resources",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796791382637,
+      "tag": "0004_teacher_pedagogical_memory",
+      "breakpoints": true
     }
   ]
 }
